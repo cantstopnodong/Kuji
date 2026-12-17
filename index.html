@@ -98,8 +98,56 @@ dialog{background:radial-gradient(ellipse at center,#20385d,#101d34 78%);border-
 const $=id=>document.getElementById(id), letters='ABCDEF', colors=['#ff9183','#ffda64','#9ae0bb','#9bd7ff','#c5b1ff','#ffbed8'],key='icantstopnodong-kuji-v1'
 const DEFAULT_TITLE='노동을멈출수없어 쿠지'
 let game,draft,pending=0
-try{game=JSON.parse(localStorage.getItem(key))}catch{}
-function save(){try{localStorage.setItem(key,JSON.stringify(game))}catch{alert('저장 공간이 부족하거나 차단되어 이번 변경은 새로고침하면 사라집니다.')}}
+
+// IndexedDB 저장소 설정 (localStorage 5MB 제한 해결)
+const DB_NAME='icantstopnodong-kuji-db', STORE_NAME='state'
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB)return reject(new Error('IndexedDB not supported'))
+  const req=indexedDB.open(DB_NAME,1)
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(STORE_NAME))req.result.createObjectStore(STORE_NAME)}
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=()=>reject(req.error)
+ })
+}
+async function loadState(){
+ try{
+  const db=await openDB()
+  const val=await new Promise((res,rej)=>{
+   const tx=db.transaction(STORE_NAME,'readonly')
+   const req=tx.objectStore(STORE_NAME).get(key)
+   req.onsuccess=()=>res(req.result)
+   req.onerror=()=>rej(req.error)
+  })
+  if(val)return val
+ }catch{}
+ // 기존 localStorage 데이터가 있으면 마이그레이션
+ try{
+  const legacy=JSON.parse(localStorage.getItem(key))
+  if(legacy){
+   await saveState(legacy)
+   try{localStorage.removeItem(key)}catch{}
+   return legacy
+  }
+ }catch{}
+ return null
+}
+async function saveState(data){
+ try{
+  const db=await openDB()
+  await new Promise((res,rej)=>{
+   const tx=db.transaction(STORE_NAME,'readwrite')
+   tx.objectStore(STORE_NAME).put(data,key)
+   tx.oncomplete=()=>res()
+   tx.onerror=()=>rej(tx.error)
+   tx.onabort=()=>rej(tx.error)
+  })
+ }catch{
+  try{localStorage.setItem(key,JSON.stringify(data))}
+  catch{alert('저장 공간이 부족하거나 차단되어 이번 변경은 새로고침하면 사라집니다.')}
+ }
+}
+function save(){saveState(game)}
 function badge(i){return '<span class="badge" style="--c:'+colors[i]+'">'+letters[i]+'상</span>'}
 
 function printTicket(n){
@@ -291,5 +339,9 @@ function celebrate(i){
 }
 function reveal(){let i=game.deck[current],a=game.items[i];fold.hidden=true;$('result').classList.add('win');paper.style.display='none';$('ticket').style.setProperty('--c',colors[i]);$('rank').textContent=letters[i]+'상';$('result').innerHTML='<h2></h2>'+(a.img?'<img src="'+a.img+'">':'')+'<p></p>';$('result').querySelector('h2').textContent=letters[i]+'상 '+(a.name||'당첨!');$('result').querySelector('p').textContent=a.desc;celebrate(i);action.hidden=false;action.textContent='확인';action.onclick=()=>modal.close()}
 modal.onclose=()=>{cancelAnimationFrame(returnFrame);drag=null;ticket.classList.remove('opened');$('fx').replaceChildren();$('result').replaceChildren();$('rank').textContent='';document.querySelector(".selected")?.classList.remove("selected");if(game.opened[current]){let x=$('grid').scrollLeft;play();$('grid').scrollLeft=x}}
-if(game)play();else setup()
+
+(async()=>{
+ game=await loadState()
+ if(game)play();else setup()
+})()
 </script></html>
