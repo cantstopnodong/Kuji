@@ -4,12 +4,12 @@
 body{margin:0;background:radial-gradient(ellipse at 50% 0,#203253,transparent 65%),#0b1325;color:#f2f5fb;min-height:100vh;font:15px "Segoe UI","Malgun Gothic",sans-serif}
 body::before,#colorPreview::before{
  content:"";position:fixed;inset:-22vmax;z-index:0;pointer-events:none;
- background-image:var(--site-watermark);background-size:320px 160px;
- opacity:.06;transform:rotate(-18deg)
+ background-image:var(--site-watermark);background-size:252px 126px;
+ opacity:.035;transform:rotate(-18deg)
 }
 .playing::before,#colorPreview::before{filter:var(--mark-filter);opacity:var(--mark-opacity)}
 #colorPreview{position:relative;overflow:hidden;isolation:isolate}
-#colorPreview::before{position:absolute;inset:-100%;background-size:210px 105px}
+#colorPreview::before{position:absolute;inset:-100%;background-size:174px 87px}
 #colorPreview svg{position:relative}
 main{max-width:1080px;margin:auto;padding:24px clamp(14px,4vw,46px) 96px;position:relative;z-index:1}
 
@@ -335,7 +335,7 @@ function applyColors({ticketColor=defaults.ticketColor,backgroundColor=defaults.
  const light=luminance(backgroundColor)
  const darkMark=light>.18
  style.setProperty('--mark-filter',darkMark?'invert(1)':'none')
- style.setProperty('--mark-opacity',darkMark ? .13+.09*(1-light) : .12+.38*light)
+ style.setProperty('--mark-opacity',darkMark ? .05+.035*(1-light) : .043+.14*light)
  const original=ticketColor===defaults.ticketColor
  style.setProperty('--ticket-color',ticketColor)
  style.setProperty('--shade',original?'#e37b24':'color-mix(in srgb,'+ticketColor+' 87%,black)')
