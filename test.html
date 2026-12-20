@@ -184,12 +184,10 @@ dialog#modal::backdrop{background:rgba(3,10,25,.84);backdrop-filter:blur(3px)}
 .card::after{content:'';display:block;position:absolute;inset:0;width:auto;height:auto;margin:0;border:none;opacity:.27;mix-blend-mode:multiply}
 #rank{color:#663718;font-size:clamp(14px,14cqw,76px);max-width:76cqw;overflow-wrap:anywhere;line-height:1.1}
 #fx{z-index:6}
-#hint{font-size:14px;font-weight:bold;color:#ffedcc;margin-top:22px}
-#ticket.opened+#hint{display:none}
 </style>
 <main><header><strong><span>K</span> 노동을멈출수없어 쿠지</strong><h1 id="boardName"></h1><div id="nav"></div></header>
 <div class="hero"><div><small id="phase">KUJI SETUP</small><h1 id="title"></h1><p id="sub"></p></div><div id="sample"></div></div><div id="body"></div></main>
-<dialog id="modal"><div id="result"></div><div id="ticket"><div id="liner"></div><div id="grain"></div><div id="fx"></div><span id="rank"></span><div id="paper"></div><div id="fold"></div></div><div id="hint">왼쪽 화살표를 잡고 오른쪽으로 뜯어 주세요 →</div><button id="action" class="primary"></button></dialog>
+<dialog id="modal"><div id="result"></div><div id="ticket"><div id="liner"></div><div id="grain"></div><div id="fx"></div><span id="rank"></span><div id="paper"></div><div id="fold"></div></div><button id="action" class="primary"></button></dialog>
 <script>
 const $=id=>document.getElementById(id), letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ', colors=['#ff9183','#ffda64','#9ae0bb','#9bd7ff','#c5b1ff','#ffbed8'],key='icantstopnodong-kuji-v1'
 const DEFAULT_TITLE='노동을멈출수없어 쿠지'
