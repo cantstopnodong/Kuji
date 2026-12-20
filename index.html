@@ -152,10 +152,42 @@ dialog#modal::backdrop{background:rgba(3,10,25,.84);backdrop-filter:blur(3px)}
   #count{font-size:13px}
   .primary{padding:11px 18px;font-size:14px}
 }
+#ticket,#ticket.opened{
+ aspect-ratio:2;overflow:visible;isolation:isolate;container-type:inline-size;
+ background-color:#ffb45f;
+ background-image:linear-gradient(90deg,#fff4 50%,transparent 50%),linear-gradient(#fff4 50%,transparent 50%);
+ background-size:6cqw 6cqw;box-shadow:0 3px #bf7947,0 16px 35px #0008,inset 0 1px #fff9
+}
+#ticket.opened::before{display:none}
+#ticket::before,#ticket::after{position:absolute;color:#693914;font:900 2.8cqw Arial;letter-spacing:.15em}
+#ticket::before{content:attr(data-label);top:3%}
+#ticket::after{content:'✦   @cantstopnodong   ✦';bottom:3%;letter-spacing:.08em}
+#liner,#paper,#fold{position:absolute;inset:14% 9%;border-radius:2cqw;pointer-events:none}
+#liner{background:#fff2d6;box-shadow:inset 0 2px 6px #70330666;outline:1px dashed #884216}
+#liner::before,#paper::before,#fold::before{
+ content:'';position:absolute;left:-5%;top:35%;width:10%;height:30%;background:inherit;
+ border-radius:50%;box-shadow:-2px 0 2px #70330666
+}
+#paper{background:#f59641;z-index:3;box-shadow:0 2px 3px #70260755}
+#paper svg{position:relative;width:100%;height:100%}
+#paper::after{content:'';position:absolute;inset:0;border:1.5px dashed #ffedbd;border-radius:inherit}
+#fold{
+ right:auto;top:13.5%;bottom:13.5%;z-index:4;transform-origin:left center;border-radius:0 2cqw 2cqw 0;
+ background:linear-gradient(90deg,#ae8159,#fffaf0 4%,#f5dfba 12%,#fff2d8 55%,#ffe4b4);
+ box-shadow:0 7px 10px #51240c55,inset 0 1px #fff;overflow:visible
+}
+#fold::before{left:auto;right:-5%;background:#ffe4b4;box-shadow:2px 1px 2px #70330644}
+#fold::after{content:'';position:absolute;inset:0;border-radius:inherit}
+#grain{position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;mix-blend-mode:multiply;opacity:.34}
+#grain,#fold::after,.card::after{background-image:var(--fiber)}
+.card{position:relative}
+.card::after{content:'';display:block;position:absolute;inset:0;width:auto;height:auto;margin:0;border:none;opacity:.27;mix-blend-mode:multiply}
+#rank{color:#663718;font-size:clamp(14px,14cqw,76px);max-width:76cqw;overflow-wrap:anywhere;line-height:1.1}
+#fx{z-index:6}
 </style>
 <main><header><strong><span>K</span> 노동을멈출수없어 쿠지</strong><h1 id="boardName"></h1><div id="nav"></div></header>
 <div class="hero"><div><small id="phase">KUJI SETUP</small><h1 id="title"></h1><p id="sub"></p></div><div id="sample"></div></div><div id="body"></div></main>
-<dialog id="modal"><div id="result"></div><div id="ticket"><div id="fx"></div><span id="rank"></span><div id="paper"></div><div id="fold"></div></div><button id="action" class="primary"></button></dialog>
+<dialog id="modal"><div id="result"></div><div id="ticket"><div id="liner"></div><div id="grain"></div><div id="fx"></div><span id="rank"></span><div id="paper"></div><div id="fold"></div></div><button id="action" class="primary"></button></dialog>
 <script>
 const $=id=>document.getElementById(id), letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ', colors=['#ff9183','#ffda64','#9ae0bb','#9bd7ff','#c5b1ff','#ffbed8'],key='icantstopnodong-kuji-v1'
 const DEFAULT_TITLE='노동을멈출수없어 쿠지'
@@ -215,7 +247,7 @@ function badge(i,items=draft?.items||game?.items||[]){return '<span class="badge
 
 function printTicket(n){
  const serial=String(n).padStart(3,'0')
- return '<svg viewBox="0 0 400 200" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'
+ return '<svg preserveAspectRatio="none" viewBox="0 0 400 200" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'
   +'<defs>'
    +'<radialGradient id="ringCenter" cx="56%" cy="50%" r="60%">'
     +'<stop offset="0%" stop-color="#f59a42"/>'
@@ -405,15 +437,33 @@ const patternSVG='<svg xmlns="http://www.w3.org/2000/svg" width="600" height="30
 const sitePatternSVG='<svg xmlns="http://www.w3.org/2000/svg" width="280" height="140"><text x="16" y="54" fill="white" font-family="Segoe UI,Malgun Gothic,sans-serif" font-size="17" font-weight="700" letter-spacing=".5">'+watermarkText+'</text><text x="116" y="114" fill="white" font-family="Segoe UI,Malgun Gothic,sans-serif" font-size="17" font-weight="700" letter-spacing=".5">'+watermarkText+'</text></svg>'
 ticket.style.setProperty('--watermark','url("data:image/svg+xml,'+encodeURIComponent(patternSVG)+'")')
 document.body.style.setProperty('--site-watermark','url("data:image/svg+xml,'+encodeURIComponent(sitePatternSVG)+'")')
+// 한 번 만든 종이 입자와 짧은 섬유를 모든 티켓에 공유한다.
+function makePaperTexture(){
+ const tile=document.createElement('canvas'),ctx=tile.getContext('2d')
+ tile.width=tile.height=180
+ for(let n=0;n<16000;n++){
+  ctx.fillStyle=Math.random()<.5?'#81451e30':'#fff9ec80'
+  ctx.fillRect(Math.random()*180,Math.random()*180,n<500?5:1,n<500 ? .55 : 1)
+ }
+ document.body.style.setProperty('--fiber','url('+tile.toDataURL()+')')
+}
+makePaperTexture()
 let progress=0
 function peel(p){
  progress=Math.min(1,Math.max(0,p))
- paper.style.clipPath='inset(0 0 0 '+progress*100+'%)'
- fold.style.left=progress*100+'%'
- fold.style.width=Math.min(progress*100,24)+'%'
+ const lift=Math.sin(progress*Math.PI/2)
+ // 접힌 종이와 같은 기준선에서 앞면을 잘라 인쇄면이 삐져나오지 않게 한다.
+ const angle=8*lift
+ const offset=18/82*100*Math.tan(angle*Math.PI/180)
+ const seam=progress*100+.35
+ paper.style.clipPath=progress ? 'polygon('+(seam-offset)+'% 0,100% 0,100% 100%,'+(seam+offset)+'% 100%)' : 'none'
+ fold.style.left=(9+82*progress)+'%'
+ fold.style.width=(82*progress)+'%'
+ fold.style.transform='perspective(850px) rotateZ('+(-angle)+'deg) rotateY('+(-48+34*lift)+'deg)'
  fold.hidden=!progress||progress===1
 }
 function openTicket(j){
+ ticket.dataset.label="✦  KUJI   No. "+String(j+1).padStart(3,"0")+"  ✦"
  paper.innerHTML=printTicket(j+1);current=j;drag=null;peel(0);paper.style.display='flex'
  ticket.classList.remove('enter');$('result').classList.remove('win')
  ticket.style.setProperty('--c','#fff');$('rank').textContent=''
@@ -424,15 +474,16 @@ function openTicket(j){
 }
 ticket.onpointerdown=e=>{
  if(busy||drag||game.opened[current])return
- if(e.button!==0)return
+ const bounds=ticket.getBoundingClientRect()
+ if(e.button!==0||e.clientY<bounds.top+bounds.height*.14||e.clientY>bounds.bottom-bounds.height*.14||e.clientX>bounds.left+bounds.width*(.32+progress*.82))return
  e.preventDefault()
  cancelAnimationFrame(returnFrame)
  ticket.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,start:progress}
 }
 ticket.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return
- peel(drag.start+(e.clientX-drag.x)/(ticket.clientWidth*.85))
- if(progress>=.88)tear()
+ peel(drag.start+(e.clientX-drag.x)/(ticket.clientWidth*.82))
+ if(progress>=.78)tear()
 }
 let returnFrame
 ticket.onpointerup=ticket.onpointercancel=ticket.onlostpointercapture=e=>{
@@ -511,6 +562,10 @@ function reveal(){
  $('result').innerHTML='<h2></h2>'+(a.img?'<img src="'+a.img+'">':'')+'<p></p>'
  $('result').querySelector('h2').textContent=rank+' '+(a.name||'당첨!')
  $('result').querySelector('p').textContent=a.desc
+ const label=document.getElementById('rank')
+ label.style.fontSize=''
+ while(label.offsetHeight>ticket.clientHeight*.64&&parseFloat(getComputedStyle(label).fontSize)>10)
+  label.style.fontSize=(parseFloat(getComputedStyle(label).fontSize)-2)+'px'
  celebrate(i);action.hidden=false;action.textContent='확인';action.onclick=()=>modal.close()
 }
 modal.onclose=()=>{
