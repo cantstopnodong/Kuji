@@ -246,6 +246,12 @@ svg text:not([font-style]){fill:var(--ticket-ink)}
  #fontFields label{grid-template-columns:1fr 1fr;align-items:center}
  #fontFields output{grid-column:1/-1;min-height:50px}
 }
+#setupTabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px;margin-bottom:16px;position:sticky;top:6px;z-index:12;background:#0d192d;border:1px solid #354865;border-radius:14px;box-shadow:0 6px 16px #050c1a44}
+#setupTabs button{background:transparent;color:#b8c8e0;border:0;font-weight:700;min-height:44px}
+#setupTabs [aria-selected=true]{background:#ffb45f;color:#101b31}
+#setupTabs button:focus-visible{outline:2px solid white}
+[role=tabpanel] input{scroll-margin-top:80px}
+#list summary{cursor:pointer;font-weight:700}
 </style>
 <main><header><strong><span>K</span> 노동을멈출수없어 쿠지</strong><h1 id="boardName"></h1><div id="nav"></div></header>
 <div class="hero"><div><small id="phase">KUJI SETUP</small><h1 id="title"></h1><p id="sub"></p></div><div id="sample"></div></div><div id="body"></div></main>
@@ -346,7 +352,7 @@ function printTicket(n,scope="card"){
 }
 
 function showStock(){
- $('body').insertAdjacentHTML('afterbegin','<section id="list"><h2>현재 판 · 남은 수량 / 전체</h2></section>')
+ $('kujiPanel').insertAdjacentHTML('afterbegin','<section><details id="list"><summary>현재 판 · 남은 수량 / 전체</summary></details></section>')
  game.items.forEach((a,i)=>{
   if(!a.n)return
   let r=document.createElement('div');r.className='stock'
@@ -440,7 +446,10 @@ function setupColors(){
 }
 function colorsValid(){
  const invalid=$('colorFields').querySelector(':invalid')
- if(invalid)invalid.reportValidity()
+ if(invalid){
+  $('designTab').click()
+  invalid.reportValidity()
+ }
  return !invalid
 }
 const typefaces=[
@@ -550,7 +559,11 @@ function setup(imported){
  $('sub').textContent='판 크기와 경품 구성을 자유롭게 설정하세요.'
 
  $('body').innerHTML=
-  '<div class="setup-top">'
+  '<div id="setupTabs" role="tablist" aria-label="관리자 설정">'
+   +'<button id="kujiTab" role="tab" aria-selected="true" aria-controls="kujiPanel">쿠지 세팅</button>'
+   +'<button id="designTab" role="tab" aria-selected="false" aria-controls="designPanel" tabindex="-1">디자인</button>'
+  +'</div>'
+  +'<div id="kujiPanel" role="tabpanel" aria-labelledby="kujiTab"><div class="setup-top">'
    +'<section><label class="field-label" for="nameField"><span>쿠지 제목</span></label><input id="nameField" maxlength="50" placeholder="'+DEFAULT_TITLE+'"></section>'
    +'<section><div class="field-label"><span>판 크기</span><span class="pill" id="size"></span></div>'
    +'<div class="size-inputs">'
@@ -560,21 +573,41 @@ function setup(imported){
    +'</div></section>'
   +'</div>'
   +'<section>'
+   +'<div class="sec-head"><h2>경품 설정</h2><span class="muted">상 이름 · 상품명 · 수량 · 사진</span></div>'
+   +'<div class="line" style="justify-content:flex-start"><button id="exportSettings">설정 내보내기</button><button id="importSettings">설정 불러오기</button><input hidden id="settingsFile" type="file" accept=".json,application/json"></div>'
+   +'<p class="muted">제목, 판 크기, 색상, 글꼴, 경품과 사진을 JSON 파일로 옮깁니다. 뽑기 기록은 제외됩니다. 불러온 설정은 새 판을 시작하면 저장됩니다.</p>'
+   +'<div id="rows"></div>'
+   +'<button type="button" id="addPrize">＋ 경품 추가</button>'
+  +'</section></div>'
+  +'<div id="designPanel" role="tabpanel" aria-labelledby="designTab" hidden><section>'
    +'<div class="sec-head"><h2>색상 설정</h2><button id="resetColors">기본색 복원</button></div>'
    +'<div class="themeGrid"><div id="colorPreview" aria-label="쿠지 색상 미리보기"></div><div id="colorFields"></div></div>'
    +'<p class="muted">색상을 고르거나 6자리 HEX 코드를 입력하세요.</p>'
   +'</section><section>'
    +'<div class="sec-head"><h2>글꼴 설정</h2><button id="resetFonts">기본 글꼴 복원</button></div>'
    +'<div id="fontFields"></div><p class="muted">선택한 글꼴은 Google Fonts에서 불러옵니다. 연결할 수 없으면 기본 글꼴로 표시됩니다.</p>'
-  +'</section><section>'
-   +'<div class="sec-head"><h2>경품 설정</h2><span class="muted">상 이름 · 상품명 · 수량 · 사진</span></div>'
-   +'<div class="line" style="justify-content:flex-start"><button id="exportSettings">설정 내보내기</button><button id="importSettings">설정 불러오기</button><input hidden id="settingsFile" type="file" accept=".json,application/json"></div>'
-   +'<p class="muted">제목, 판 크기, 색상, 글꼴, 경품과 사진을 JSON 파일로 옮깁니다. 뽑기 기록은 제외됩니다. 불러온 설정은 새 판을 시작하면 저장됩니다.</p>'
-   +'<div id="rows"></div>'
-   +'<button type="button" id="addPrize">＋ 경품 추가</button>'
-  +'</section>'
+  +'</section></div>'
   +'<footer><b id="count"></b><button class="primary" id="start">새 판 시작 →</button></footer>'
 
+ const tabs=Array.from($('setupTabs').children)
+ for(const tab of tabs){
+  tab.onclick=()=>{
+   const scrolled=$('setupTabs').getBoundingClientRect().top<=7
+   for(const other of tabs){
+    const active=tab===other
+    other.setAttribute('aria-selected',String(active))
+    other.tabIndex=active?0:-1
+    $(other.getAttribute('aria-controls')).hidden=!active
+   }
+   if(scrolled)window.scrollTo(0,0)
+  }
+  tab.onkeydown=e=>{
+   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+   e.preventDefault()
+   const next=e.key==='Home'?tabs[0]:e.key==='End'?tabs[1]:tabs.find(t=>t!==tab)
+   next.focus();next.click()
+  }
+ }
  setupColors()
  setupFonts()
  if(game)showStock()
@@ -662,7 +695,10 @@ function setup(imported){
  $('start').onclick=()=>{
   if(!colorsValid())return
   if(pending)return alert('사진 처리 중입니다.')
-  if(!count())return alert('가로와 세로는 각각 1~30칸으로 정하고 경품 수량 합계를 칸 수에 맞춰 주세요.')
+  if(!count()){
+   $('kujiTab').click()
+   return alert('가로와 세로는 각각 1~30칸으로 정하고 경품 수량 합계를 칸 수에 맞춰 주세요.')
+  }
   if(game&&!confirm('이전 판의 뽑기 기록을 지우고 새 판을 시작할까요?'))return
   const deck=draft.items.flatMap((a,i)=>Array(a.n).fill(i))
   for(let i=deck.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
