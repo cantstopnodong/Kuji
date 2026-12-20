@@ -2,7 +2,15 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% 0,#203253,transparent 65%),#0b1325;color:#f2f5fb;min-height:100vh;font:15px "Segoe UI","Malgun Gothic",sans-serif}
-body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:var(--site-watermark);background-size:280px 140px;opacity:.038;transform:rotate(-18deg) scale(1.25)}
+body::before,#colorPreview::before{
+ content:"";position:fixed;inset:-22vmax;z-index:0;pointer-events:none;
+ background-image:var(--site-watermark);background-size:320px 160px;
+ opacity:.06;transform:rotate(-18deg)
+}
+.playing::before,#colorPreview::before{filter:var(--mark-filter);opacity:var(--mark-opacity)}
+#colorPreview{position:relative;overflow:hidden;isolation:isolate}
+#colorPreview::before{position:absolute;inset:-100%;background-size:210px 105px}
+#colorPreview svg{position:relative}
 main{max-width:1080px;margin:auto;padding:24px clamp(14px,4vw,46px) 96px;position:relative;z-index:1}
 
 header,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -318,10 +326,16 @@ const defaults={ticketColor:'#F59A42',backgroundColor:'#0B1325'}
 const hexColor=/^#[0-9a-f]{6}$/i
 function applyColors({ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor}){
  const style=document.body.style
- function ink(hex){
+ function luminance(hex){
   const [r,g,b]=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
-  return .2126*r+.7152*g+.0722*b>.22?'#101B31':'#FFF8E8'
+  return .2126*r+.7152*g+.0722*b
  }
+ const ink=hex=>luminance(hex)>.22?'#101B31':'#FFF8E8'
+ // 중간 밝기의 배경에서는 글자와 바탕의 밝기 차이가 작아져 농도를 높인다.
+ const light=luminance(backgroundColor)
+ const darkMark=light>.18
+ style.setProperty('--mark-filter',darkMark?'invert(1)':'none')
+ style.setProperty('--mark-opacity',darkMark ? .13+.09*(1-light) : .12+.38*light)
  const original=ticketColor===defaults.ticketColor
  style.setProperty('--ticket-color',ticketColor)
  style.setProperty('--shade',original?'#e37b24':'color-mix(in srgb,'+ticketColor+' 87%,black)')
