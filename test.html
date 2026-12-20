@@ -18,13 +18,12 @@ header{border-bottom:1px solid #ffffff21;padding-bottom:19px;margin-bottom:0}
 strong{font:bold italic 22px Arial;letter-spacing:-1px}
 strong span{display:inline-block;background:#ef9042;color:#101b31;transform:skew(-12deg);padding:3px 8px;margin-right:6px;font-style:normal}
 
-.hero{background:none;border:0;box-shadow:none;padding:28px 0 22px;margin:0;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.hero small{color:#f6a766;font:bold 12px monospace;letter-spacing:2px}
-.hero p,.muted{color:#a9bad3;margin:4px 0;font-size:13px}
+body:not(.playing) header{justify-content:flex-start;margin-bottom:16px}
+#title{font-size:16px;color:#ffbd80;border-left:1px solid #44536c;padding-left:12px;margin:0}
+.muted{color:#a9bad3;margin:4px 0;font-size:13px}
 h1{font-size:clamp(24px,4vw,34px);letter-spacing:-1px;margin:6px 0}
 h2{font-size:16px;margin:0;color:#eef4ff;letter-spacing:-0.02em}
 p{margin:5px 0;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}
-#sample{width:22%;max-width:210px;transform:rotate(-5deg);margin:0 2%;filter:drop-shadow(0 10px 12px #0006)}
 svg{display:block;width:100%;height:auto}
 
 /* 공통 폼 & 섹션 */
@@ -140,7 +139,7 @@ dialog#modal::backdrop{background:rgba(3,10,25,.84);backdrop-filter:blur(3px)}
 #action{margin-top:6px}
 @media(prefers-reduced-motion:reduce){.win,#ticket.enter{animation:none}}
 
-.playing .hero,.playing strong,#phase,#sample,#sub{display:none}
+.playing #title,.playing strong,#nav:empty{display:none}
 .playing main{padding-top:10px}
 .playing header{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;gap:0;border:0;padding:18px 0 24px;align-items:center}
 #boardName{display:none}
@@ -153,8 +152,9 @@ dialog#modal::backdrop{background:rgba(3,10,25,.84);backdrop-filter:blur(3px)}
 /* 모바일 반응형 */
 @media(max-width:720px){
   .setup-top{grid-template-columns:1fr;gap:14px}
-  .hero{padding:18px 0 14px}
-  #sample{width:28%;margin:0}
+  body:not(.playing) header{gap:8px}
+  header strong{font-size:clamp(15px,4.8vw,22px)}
+  #title{font-size:clamp(13px,3.7vw,16px);padding-left:8px}
   section{padding:16px}
   .row{padding:12px}
   .row-top{grid-template-columns:auto 1fr auto;gap:8px}
@@ -259,9 +259,16 @@ svg text:not([font-style]){fill:var(--ticket-ink)}
 #setupTabs button:focus-visible{outline:2px solid white}
 [role=tabpanel] input{scroll-margin-top:80px}
 #list summary{cursor:pointer;font-weight:700}
+.prizeHead,.fileActions{gap:6px}
+.fileActions{display:flex;margin-left:auto}
+.fileActions button{padding:10px 12px;font-size:14px;white-space:nowrap}
+@media(max-width:440px){
+ .prizeHead h2{font-size:15px;white-space:nowrap}
+ .fileActions button{font-size:clamp(12px,3.5vw,14px);padding:10px clamp(5px,2vw,9px);letter-spacing:-.04em}
+}
 </style>
-<main><header><strong><span>K</span> 노동을멈출수없어 쿠지</strong><h1 id="boardName"></h1><div id="nav"></div></header>
-<div class="hero"><div><small id="phase">KUJI SETUP</small><h1 id="title"></h1><p id="sub"></p></div><div id="sample"></div></div><div id="body"></div></main>
+<main><header><strong><span>K</span> 노동을멈출수없어 쿠지</strong><h1 id="title">관리자 설정</h1><h1 id="boardName"></h1><div id="nav"></div></header>
+<div id="body"></div></main>
 <dialog id="modal"><div id="result"></div><div id="ticket"><div id="liner"></div><div id="grain"></div><div id="fx"></div><span id="rank"></span><div id="paper"></div><div id="fold"></div></div><button id="action" class="primary"></button></dialog>
 <script>
 const $=id=>document.getElementById(id), letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ', colors=['#ff9183','#ffda64','#9ae0bb','#9bd7ff','#c5b1ff','#ffbed8'],key='icantstopnodong-kuji-v1'
@@ -557,13 +564,9 @@ async function importSettings(event){
 
 function setup(imported){
  document.body.classList.remove('playing')
- $('sample').innerHTML=printTicket(1,'sample')
- $('phase').textContent='KUJI SETUP'
 
  draft=imported??(game?structuredClone(game):{w:5,h:4,items:[1,1,2,3,5,8].map((n,i)=>({n,rank:letters[i]+'상',name:'',desc:'',img:''}))})
  $('nav').replaceChildren()
- $('title').textContent='관리자 설정'
- $('sub').textContent='판 크기와 경품 구성을 자유롭게 설정하세요.'
 
  $('body').innerHTML=
   '<div id="setupTabs" role="tablist" aria-label="관리자 설정">'
@@ -580,9 +583,8 @@ function setup(imported){
    +'</div></section>'
   +'</div>'
   +'<section>'
-   +'<div class="sec-head"><h2>경품 설정</h2><span class="muted">상 이름 · 상품명 · 수량 · 사진</span></div>'
-   +'<div class="line" style="justify-content:flex-start"><button id="exportSettings">설정 내보내기</button><button id="importSettings">설정 불러오기</button><input hidden id="settingsFile" type="file" accept=".json,application/json"></div>'
-   +'<p class="muted">제목, 판 크기, 색상, 글꼴, 경품과 사진을 JSON 파일로 옮깁니다. 뽑기 기록은 제외됩니다. 불러온 설정은 새 판을 시작하면 저장됩니다.</p>'
+   +'<div class="sec-head prizeHead"><h2>경품 설정</h2>'
+   +'<div class="fileActions"><button id="exportSettings">설정 내보내기</button><button id="importSettings">설정 불러오기</button><input hidden id="settingsFile" type="file" accept=".json,application/json"></div></div>'
    +'<div id="rows"></div>'
    +'<button type="button" id="addPrize">＋ 경품 추가</button>'
   +'</section></div>'
