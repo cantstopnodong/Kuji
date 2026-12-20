@@ -155,7 +155,7 @@ dialog#modal::backdrop{background:rgba(3,10,25,.84);backdrop-filter:blur(3px)}
 #ticket,#ticket.opened{
  aspect-ratio:2;overflow:visible;isolation:isolate;container-type:inline-size;
  background-color:#ffb45f;
- background-image:linear-gradient(90deg,#fff4 50%,transparent 50%),linear-gradient(#fff4 50%,transparent 50%);
+ background-image:linear-gradient(90deg,#fff2 50%,transparent 50%),linear-gradient(#fff2 50%,transparent 50%);
  background-size:6cqw 6cqw;box-shadow:0 3px #bf7947,0 16px 35px #0008,inset 0 1px #fff9
 }
 #ticket.opened::before{display:none}
@@ -184,6 +184,24 @@ dialog#modal::backdrop{background:rgba(3,10,25,.84);backdrop-filter:blur(3px)}
 .card::after{content:'';display:block;position:absolute;inset:0;width:auto;height:auto;margin:0;border:none;opacity:.27;mix-blend-mode:multiply}
 #rank{color:#663718;font-size:clamp(14px,14cqw,76px);max-width:76cqw;overflow-wrap:anywhere;line-height:1.1}
 #fx{z-index:6}
+.playing,#colorPreview{background:var(--board-bg)}
+.playing #boardName,.playing #nav button{color:var(--board-ink);text-shadow:none}
+#ticket,#ticket.opened{background-color:var(--rim);box-shadow:0 3px var(--shade),0 16px 35px #0008}
+#ticket::before,#ticket::after{color:var(--rim-ink)}
+#paper{background:var(--ticket-color)}
+svg text:not([font-style]){fill:var(--ticket-ink)}
+.themeGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}
+#colorPreview{border-radius:12px;display:grid;place-items:center;padding:20px;border:1px solid #ffffff24}
+#colorPreview svg{width:min(65%,220px);filter:drop-shadow(0 5px 6px #0004);transform:rotate(-4deg)}
+.colorRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.colorRow label{min-width:54px;font-weight:700;font-size:14px}
+.colorRow input[type=color]{width:42px;height:42px;padding:3px;cursor:pointer}
+.colorRow input[type=text]{width:110px;font:16px monospace;padding:10px}
+.colorRow input:invalid{border-color:#ff8181}
+.swatches{display:flex;gap:6px}
+.swatches button{border-radius:50%;width:30px;height:30px;padding:0;border:2px solid #ffffff40}
+.swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
+@media(max-width:760px){.themeGrid{grid-template-columns:1fr;gap:6px}.swatches{width:100%;justify-content:space-between}#colorPreview svg{width:155px}}
 </style>
 <main><header><strong><span>K</span> 노동을멈출수없어 쿠지</strong><h1 id="boardName"></h1><div id="nav"></div></header>
 <div class="hero"><div><small id="phase">KUJI SETUP</small><h1 id="title"></h1><p id="sub"></p></div><div id="sample"></div></div><div id="body"></div></main>
@@ -250,22 +268,23 @@ function safeText(value){
 }
 function badge(i,items=game.items){return '<span class="badge" style="--c:'+tone(i)+'">'+safeText(rankName(i,items))+'</span>'}
 
-function printTicket(n){
+function printTicket(n,scope="card"){
  const serial=String(n).padStart(3,'0')
+ const prefix=scope+n+'-'
  return '<svg preserveAspectRatio="none" viewBox="0 0 400 200" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'
   +'<defs>'
-   +'<radialGradient id="ringCenter" cx="56%" cy="50%" r="60%">'
-    +'<stop offset="0%" stop-color="#f59a42"/>'
-    +'<stop offset="100%" stop-color="#e37b24"/>'
+   +'<radialGradient id="'+prefix+'ringCenter" cx="56%" cy="50%" r="60%">'
+    +'<stop offset="0%" stop-color="var(--ticket-color)"/>'
+    +'<stop offset="100%" stop-color="var(--shade)"/>'
    +'</radialGradient>'
-   +'<pattern id="rings" width="24" height="24" patternUnits="userSpaceOnUse">'
+   +'<pattern id="'+prefix+'rings" width="24" height="24" patternUnits="userSpaceOnUse">'
     +'<circle cx="12" cy="12" r="10.5" fill="none" stroke="#ffe0a6" stroke-width="0.9" opacity="0.22"/>'
    +'</pattern>'
-   +'<clipPath id="ticketClip"><rect x="0" y="0" width="400" height="200" rx="10"/></clipPath>'
+   +'<clipPath id="'+prefix+'ticketClip"><rect x="0" y="0" width="400" height="200" rx="10"/></clipPath>'
   +'</defs>'
-  +'<g clip-path="url(#ticketClip)">'
-   +'<rect width="400" height="200" fill="url(#ringCenter)"/>'
-   +'<rect width="400" height="200" fill="url(#rings)"/>'
+  +'<g clip-path="url(#'+prefix+'ticketClip)">'
+   +'<rect width="400" height="200" fill="url(#'+prefix+'ringCenter)"/>'
+   +'<rect width="400" height="200" fill="url(#'+prefix+'rings)"/>'
    +'<path d="M14 14 H386 V186 H14 Z" fill="none" stroke="#fff3d6" stroke-width="2" stroke-linejoin="round"/>'
    +'<line x1="78" y1="14" x2="78" y2="186" stroke="#6c3b20" stroke-width="2.2" stroke-dasharray="5 5"/>'
    +'<path d="M0 44 A56 56 0 0 1 0 156 Z" fill="#faedd4"/>'
@@ -295,17 +314,77 @@ function showStock(){
 }
 
 // 판의 배치와 뽑기 기록은 설정 파일에 포함하지 않는다.
-function settingsOnly({title=DEFAULT_TITLE,w,h,items}){
+const defaults={ticketColor:'#F59A42',backgroundColor:'#0B1325'}
+const hexColor=/^#[0-9a-f]{6}$/i
+function applyColors({ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor}){
+ const style=document.body.style
+ function ink(hex){
+  const [r,g,b]=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+  return .2126*r+.7152*g+.0722*b>.22?'#101B31':'#FFF8E8'
+ }
+ const original=ticketColor===defaults.ticketColor
+ style.setProperty('--ticket-color',ticketColor)
+ style.setProperty('--shade',original?'#e37b24':'color-mix(in srgb,'+ticketColor+' 87%,black)')
+ style.setProperty('--rim',original?'#ffb45f':'color-mix(in srgb,'+ticketColor+' 78%,white)')
+ style.setProperty('--ticket-ink',ink(ticketColor))
+ style.setProperty('--rim-ink',ink(ticketColor))
+ style.setProperty('--board-bg',backgroundColor===defaults.backgroundColor?'radial-gradient(ellipse at 50% 0,#203253,transparent 65%),#0b1325':backgroundColor)
+ style.setProperty('--board-ink',ink(backgroundColor))
+}
+function setupColors(){
+ $('colorPreview').innerHTML=printTicket(1,'preview')
+ const controls=[]
+ function add(key,label,palette){
+  const row=document.createElement('div')
+  row.className='colorRow'
+  row.innerHTML='<label for="'+key+'">'+label+'</label><input type="color" aria-label="'+label+' 선택"><input type="text" id="'+key+'" aria-label="'+label+' HEX" spellcheck="false" required pattern="#?[a-fA-F0-9]{6}" title="6자리 색상 코드 (예: #FFAA00)"><div class="swatches"></div>'
+  $('colorFields').append(row)
+  const [picker,code]=row.querySelectorAll('input')
+  function update(hex){
+   draft[key]=hex.toUpperCase()
+   picker.value=hex
+   code.value=draft[key]
+   for(const chip of row.querySelectorAll('button'))chip.setAttribute('aria-pressed',chip.value===draft[key])
+   applyColors(draft)
+  }
+  for(const hex of palette){
+   const chip=document.createElement('button')
+   chip.value=hex;chip.style.backgroundColor=hex
+   chip.setAttribute('aria-label',label+' '+hex)
+   chip.onclick=()=>update(hex)
+   row.lastChild.append(chip)
+  }
+  picker.oninput=()=>update(picker.value)
+  code.oninput=()=>{
+   const hex='#'+code.value.trim().replace(/^#/,'')
+   if(hexColor.test(hex))update(hex)
+  }
+  code.onfocus=()=>code.select()
+  controls.push(()=>update(defaults[key]))
+  update(draft[key]??defaults[key])
+ }
+ add('ticketColor','쿠지 색',['#F59A42','#FF91B2','#F7DB68','#70DCBE','#73BFFF','#B69AFB','#FAF3DF'])
+ add('backgroundColor','배경색',['#0B1325','#251A38','#173D3A','#503445','#FBE1EC','#E2F2FF','#FFF6E5'])
+ $('resetColors').onclick=()=>controls.forEach(reset=>reset())
+}
+function colorsValid(){
+ const invalid=$('colorFields').querySelector(':invalid')
+ if(invalid)invalid.reportValidity()
+ return !invalid
+}
+function settingsOnly({title=DEFAULT_TITLE,w,h,items,ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor}){
  const validSize=x=>Number.isInteger(x)&&x>=1&&x<=30
  const validText=(x,max)=>typeof x==='string'&&x.length<=max
  if(!validSize(w)||!validSize(h)||!validText(title,50)||!Array.isArray(items)||!items.length)throw Error()
- return {title,w,h,items:items.map(({n,rank='',name='',desc='',img=''})=>{
+ if(![ticketColor,backgroundColor].every(x=>typeof x==='string'&&hexColor.test(x)))throw Error()
+ return {title,w,h,ticketColor,backgroundColor,items:items.map(({n,rank='',name='',desc='',img=''})=>{
   if(!Number.isInteger(n)||n<0||n>900||!validText(rank,20)||!validText(name,60)||!validText(desc,400))throw Error()
   if(typeof img!=='string'||(img&&!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(img)))throw Error()
   return {n,rank,name,desc,img}
  })}
 }
 function exportSettings(){
+ if(!colorsValid())return
  if(pending)return alert('파일 처리 후 다시 시도해 주세요.')
  try{
   const data={format:'kuji-settings-v1',...settingsOnly(draft)}
@@ -339,7 +418,7 @@ async function importSettings(event){
 
 function setup(imported){
  document.body.classList.remove('playing')
- $('sample').innerHTML=printTicket(1)
+ $('sample').innerHTML=printTicket(1,'sample')
  $('phase').textContent='KUJI SETUP'
 
  draft=imported??(game?structuredClone(game):{w:5,h:4,items:[1,1,2,3,5,8].map((n,i)=>({n,rank:letters[i]+'상',name:'',desc:'',img:''}))})
@@ -358,15 +437,27 @@ function setup(imported){
    +'</div></section>'
   +'</div>'
   +'<section>'
+   +'<div class="sec-head"><h2>색상 설정</h2><button id="resetColors">기본색 복원</button></div>'
+   +'<div class="themeGrid"><div id="colorPreview" aria-label="쿠지 색상 미리보기"></div><div id="colorFields"></div></div>'
+   +'<p class="muted">색상을 고르거나 6자리 HEX 코드를 입력하세요.</p>'
+  +'</section><section>'
    +'<div class="sec-head"><h2>경품 설정</h2><span class="muted">상 이름 · 상품명 · 수량 · 사진</span></div>'
    +'<div class="line" style="justify-content:flex-start"><button id="exportSettings">설정 내보내기</button><button id="importSettings">설정 불러오기</button><input hidden id="settingsFile" type="file" accept=".json,application/json"></div>'
-   +'<p class="muted">제목, 판 크기, 경품과 사진을 JSON 파일로 옮깁니다. 뽑기 기록은 제외됩니다. 불러온 설정은 새 판을 시작하면 저장됩니다.</p>'
+   +'<p class="muted">제목, 판 크기, 색상, 경품과 사진을 JSON 파일로 옮깁니다. 뽑기 기록은 제외됩니다. 불러온 설정은 새 판을 시작하면 저장됩니다.</p>'
    +'<div id="rows"></div>'
    +'<button type="button" id="addPrize">＋ 경품 추가</button>'
   +'</section>'
   +'<footer><b id="count"></b><button class="primary" id="start">새 판 시작 →</button></footer>'
 
+ setupColors()
  if(game)showStock()
+ if(game&&!imported)$('nav').querySelector('button').onclick=()=>{
+  if(!colorsValid())return
+  game.ticketColor=draft.ticketColor
+  game.backgroundColor=draft.backgroundColor
+  save()
+  play()
+ }
 
  $('nameField').value=draft.title??DEFAULT_TITLE
  $('nameField').oninput=e=>{draft.title=e.target.value;if(game&&!imported){game.title=draft.title;save()}}
@@ -439,6 +530,7 @@ function setup(imported){
  for(const k of ['w','h'])$(k).oninput=()=>{draft[k]=$(k).valueAsNumber;count()}
  count()
  $('start').onclick=()=>{
+  if(!colorsValid())return
   if(pending)return alert('사진 처리 중입니다.')
   if(!count())return alert('가로와 세로는 각각 1~30칸으로 정하고 경품 수량 합계를 칸 수에 맞춰 주세요.')
   if(game&&!confirm('이전 판의 뽑기 기록을 지우고 새 판을 시작할까요?'))return
@@ -460,6 +552,7 @@ function count(){
 
 function left(){return game.deck.length-Object.keys(game.opened).length}
 function play(){
+ applyColors(game)
  document.body.classList.add('playing')
  draft=null
  $('boardName').textContent=game.title?.trim()||DEFAULT_TITLE
@@ -517,7 +610,7 @@ function peel(p){
 }
 function openTicket(j){
  ticket.dataset.label="✦  KUJI   No. "+String(j+1).padStart(3,"0")+"  ✦"
- paper.innerHTML=printTicket(j+1);current=j;drag=null;peel(0);paper.style.display='flex'
+ paper.innerHTML=printTicket(j+1,"paper");current=j;drag=null;peel(0);paper.style.display='flex'
  ticket.classList.remove('enter');$('result').classList.remove('win')
  ticket.style.setProperty('--c','#fff');$('rank').textContent=''
  $('result').textContent=''
