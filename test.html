@@ -210,16 +210,20 @@ svg text:not([font-style]){fill:var(--ticket-ink)}
 .swatches button{border-radius:50%;width:30px;height:30px;padding:0;border:2px solid #ffffff40}
 .swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
 @media(max-width:760px){.themeGrid{grid-template-columns:1fr;gap:6px}.swatches{width:100%;justify-content:space-between}#colorPreview svg{width:155px}}
-#shelf{background:#111e34;color:#f2f5fb;border:1px solid #ffffff26;border-radius:16px;margin-bottom:18px;box-shadow:0 5px 14px #0002}
+#shelf,#shelfPreview{background:var(--shelf-bg);color:var(--shelf-ink);border:1px solid #ffffff26;border-radius:16px;margin-bottom:18px;box-shadow:0 5px 14px #0002}
+#shelfPreview{padding:14px;margin:0 0 12px;width:100%;font-size:14px}
+#shelfPreview span{float:right;font-size:12px}
+.shelfOption{display:flex;align-items:center;gap:8px;border-top:1px solid #354865;padding-top:14px;margin-top:16px;font-size:14px;font-weight:700;cursor:pointer}
+#showShelf{width:21px;height:21px;margin:0;accent-color:#ffb45f}
 #shelf summary{padding:14px 16px;cursor:pointer;font-weight:700}
-#remaining{float:right;color:#ffcb82;font-size:14px}
+#remaining{float:right;color:var(--shelf-count);font-size:14px}
 #prizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:10px;padding:0 14px 14px}
-.prize{min-width:0;border-radius:10px;padding:8px;background:#20304a;overflow-wrap:anywhere}
+.prize{min-width:0;border-radius:10px;padding:8px;background:var(--shelf-card);overflow-wrap:anywhere}
 .prizeArt{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at bottom,color-mix(in srgb,var(--accent) 22%,#122039),#0b1528);height:100px;border-radius:7px;color:var(--accent);font-size:38px}
 .prizeArt img{position:absolute;width:100%;height:100%;object-fit:contain;border-radius:7px}
 .prizeArt span{position:absolute;top:4px;left:4px;background:var(--accent);color:#102039;border-radius:6px;font:bold 12px/1.3 sans-serif;padding:3px 6px;max-width:94%;max-height:90%;overflow:auto}
 .prize b,.prize small{display:block;font-size:13px;margin-top:6px}
-.prize small{color:var(--accent);font-variant-numeric:tabular-nums}
+.prize small{color:var(--shelf-quantity,var(--accent));font-variant-numeric:tabular-nums}
 .sold{filter:grayscale(1)}
 .sold .prizeArt::after{content:'SOLD OUT';position:absolute;background:#060d1fe6;color:white;font:bold 12px Arial;letter-spacing:1px;padding:5px 7px;border:1px solid;transform:rotate(-9deg)}
 #effects{display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px}
@@ -342,9 +346,9 @@ function showStock(){
 }
 
 // 판의 배치와 뽑기 기록은 설정 파일에 포함하지 않는다.
-const defaults={ticketColor:'#F59A42',backgroundColor:'#0B1325'}
+const defaults={ticketColor:'#F59A42',backgroundColor:'#0B1325',shelfColor:'#111E34'}
 const hexColor=/^#[0-9a-f]{6}$/i
-function applyColors({ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor}){
+function applyColors({ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor,shelfColor=defaults.shelfColor}){
  const style=document.body.style
  function luminance(hex){
   const [r,g,b]=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
@@ -364,9 +368,17 @@ function applyColors({ticketColor=defaults.ticketColor,backgroundColor=defaults.
  style.setProperty('--rim-ink',ink(ticketColor))
  style.setProperty('--board-bg',backgroundColor===defaults.backgroundColor?'radial-gradient(ellipse at 50% 0,#203253,transparent 65%),#0b1325':backgroundColor)
  style.setProperty('--board-ink',ink(backgroundColor))
+ const originalShelf=shelfColor===defaults.shelfColor
+ const lightShelf=luminance(shelfColor)>.18
+ style.setProperty('--shelf-bg',shelfColor)
+ style.setProperty('--shelf-ink',originalShelf?'#f2f5fb':lightShelf?'#080e18':'#fff')
+ style.setProperty('--shelf-count',originalShelf?'#ffcb82':'var(--shelf-ink)')
+ style.setProperty('--shelf-card',originalShelf?'#20304a':'color-mix(in srgb,'+shelfColor+' 80%,'+(lightShelf?'white':'black')+')')
+ if(originalShelf)style.removeProperty('--shelf-quantity')
+ else style.setProperty('--shelf-quantity','var(--shelf-ink)')
 }
 function setupColors(){
- $('colorPreview').innerHTML=printTicket(1,'preview')
+ $('colorPreview').innerHTML='<div id="shelfPreview"><span>미리보기</span><b>경품 현황</b></div>'+printTicket(1,'preview')
  const controls=[]
  function add(key,label,palette){
   const row=document.createElement('div')
@@ -399,6 +411,19 @@ function setupColors(){
  }
  add('ticketColor','쿠지 색',['#F59A42','#FF91B2','#F7DB68','#70DCBE','#73BFFF','#B69AFB','#FAF3DF'])
  add('backgroundColor','배경색',['#0B1325','#251A38','#173D3A','#503445','#FBE1EC','#E2F2FF','#FFF6E5'])
+ $('colorFields').insertAdjacentHTML('beforeend','<label class="shelfOption"><input type="checkbox" id="showShelf">뽑기 화면에 경품 현황 표시</label>')
+ add('shelfColor','현황판 색',['#111E34','#533454','#24514C','#644539','#FFD5E5','#D1EAFF','#FFF4D8'])
+ const toggle=$('showShelf')
+ toggle.checked=draft.showShelf??true
+ toggle.onchange=()=>{
+  draft.showShelf=toggle.checked
+  $('shelfPreview').hidden=!toggle.checked
+  const row=$('shelfColor').parentElement
+  row.style.display=toggle.checked?'':'none'
+  for(const control of row.querySelectorAll('input,button'))control.disabled=!toggle.checked
+  $('shelfColor').value=draft.shelfColor
+ }
+ toggle.onchange()
  $('resetColors').onclick=()=>controls.forEach(reset=>reset())
 }
 function colorsValid(){
@@ -406,12 +431,12 @@ function colorsValid(){
  if(invalid)invalid.reportValidity()
  return !invalid
 }
-function settingsOnly({title=DEFAULT_TITLE,w,h,items,ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor}){
+function settingsOnly({title=DEFAULT_TITLE,w,h,items,ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor,shelfColor=defaults.shelfColor,showShelf=true}){
  const validSize=x=>Number.isInteger(x)&&x>=1&&x<=30
  const validText=(x,max)=>typeof x==='string'&&x.length<=max
  if(!validSize(w)||!validSize(h)||!validText(title,50)||!Array.isArray(items)||!items.length)throw Error()
- if(![ticketColor,backgroundColor].every(x=>typeof x==='string'&&hexColor.test(x)))throw Error()
- return {title,w,h,ticketColor,backgroundColor,items:items.map(({n,rank='',name='',desc='',img=''})=>{
+ if(typeof showShelf!=='boolean'||![ticketColor,backgroundColor,shelfColor].every(x=>typeof x==='string'&&hexColor.test(x)))throw Error()
+ return {title,w,h,ticketColor,backgroundColor,shelfColor,showShelf,items:items.map(({n,rank='',name='',desc='',img=''})=>{
   if(!Number.isInteger(n)||n<0||n>900||!validText(rank,20)||!validText(name,60)||!validText(desc,400))throw Error()
   if(typeof img!=='string'||(img&&!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(img)))throw Error()
   return {n,rank,name,desc,img}
@@ -489,6 +514,8 @@ function setup(imported){
   if(!colorsValid())return
   game.ticketColor=draft.ticketColor
   game.backgroundColor=draft.backgroundColor
+  game.shelfColor=draft.shelfColor
+  game.showShelf=draft.showShelf
   save()
   play()
  }
@@ -586,6 +613,7 @@ function count(){
 
 function left(){return game.deck.length-Object.keys(game.opened).length}
 function renderPrizes(){
+ if(game.showShelf===false)return
  const counts=game.items.map(()=>0)
  game.deck.forEach((i,j)=>{if(!game.opened[j])counts[i]++})
  $('remaining').textContent='남은 쿠지 '+left()+' / '+game.deck.length+'장'
@@ -679,6 +707,7 @@ function play(){
  $('nav').innerHTML='<button aria-label="관리자 설정" title="관리자 설정" onclick="setup()">⚙︎</button>'
  $('body').innerHTML='<details id="shelf"><summary>경품 현황<span id="remaining"></span></summary><div id="prizes"></div></details>'
   +'<div id="effects"><button id="sound"></button><button id="buzz"></button></div><div id="grid"></div>'
+ $('shelf').hidden=game.showShelf===false
  $('shelf').open=preference('shelf')
  $('shelf').querySelector('summary').onclick=e=>{
   e.preventDefault()
