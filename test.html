@@ -7,7 +7,7 @@ body::before,#colorPreview::before{
  background-image:var(--site-watermark);background-size:252px 126px;
  opacity:.035;transform:rotate(-18deg)
 }
-body::before,#colorPreview::before{filter:var(--mark-filter);opacity:var(--mark-opacity,.035)}
+.playing::before,#colorPreview::before{filter:var(--mark-filter);opacity:var(--mark-opacity)}
 #colorPreview{position:relative;overflow:hidden;isolation:isolate}
 #colorPreview::before{position:absolute;inset:-100%;background-size:174px 87px}
 #colorPreview svg{position:relative}
@@ -192,10 +192,7 @@ dialog#modal::backdrop{background:rgba(3,10,25,.84);backdrop-filter:blur(3px)}
 .card::after{content:'';display:block;position:absolute;inset:0;width:auto;height:auto;margin:0;border:none;opacity:.27;mix-blend-mode:multiply}
 #rank{color:#663718;font-size:clamp(14px,14cqw,76px);max-width:76cqw;overflow-wrap:anywhere;line-height:1.1}
 #fx{z-index:6}
-body,#colorPreview{background:var(--board-bg,radial-gradient(ellipse at 50% 0,#203253,transparent 65%),#0b1325)}
-body:not(.playing) header,.hero{color:var(--board-ink)}
-body:not(.playing) header{border-color:color-mix(in srgb,currentColor 20%,transparent)}
-body:not(.playing) :is(section,footer){background:var(--panel-bg,#15233c)}
+.playing,#colorPreview{background:var(--board-bg)}
 .playing #boardName,.playing #nav button{color:var(--board-ink);text-shadow:none}
 #ticket,#ticket.opened{background-color:var(--rim);box-shadow:0 3px var(--shade),0 16px 35px #0008}
 #ticket::before,#ticket::after{color:var(--rim-ink)}
@@ -347,7 +344,6 @@ function applyColors({ticketColor=defaults.ticketColor,backgroundColor=defaults.
  style.setProperty('--rim-ink',ink(ticketColor))
  style.setProperty('--board-bg',backgroundColor===defaults.backgroundColor?'radial-gradient(ellipse at 50% 0,#203253,transparent 65%),#0b1325':backgroundColor)
  style.setProperty('--board-ink',ink(backgroundColor))
- style.setProperty('--panel-bg',backgroundColor===defaults.backgroundColor?'#15233c':'color-mix(in srgb,'+backgroundColor+' 15%,#15233c)')
 }
 function setupColors(){
  $('colorPreview').innerHTML=printTicket(1,'preview')
