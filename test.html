@@ -96,6 +96,13 @@ footer{position:sticky;bottom:14px;background:rgba(21,35,60,.92);backdrop-filter
 #count{font-size:15px;color:#ffb475}
 #count.ok{color:#86e3b3}
 #count.err{color:#ff9183}
+.gameActions{display:flex;gap:8px;margin-left:auto}
+.gameActions button{white-space:nowrap}
+@media(max-width:720px){
+ .gameActions.withGame{width:100%;display:grid;grid-template-columns:1fr 1fr}
+ .gameActions.withGame button{padding:10px 4px;font-size:14px;min-height:46px}
+ #resume small{display:block;font-size:11px;color:#c9d8ee}
+}
 
 /* 플레이 화면 */
 #grid{display:grid;gap:clamp(6px,1.2vw,15px);padding:5px 3px 24px;overflow:auto;scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
@@ -554,7 +561,7 @@ function setup(imported){
  $('phase').textContent='KUJI SETUP'
 
  draft=imported??(game?structuredClone(game):{w:5,h:4,items:[1,1,2,3,5,8].map((n,i)=>({n,rank:letters[i]+'상',name:'',desc:'',img:''}))})
- $('nav').innerHTML=game?'<button onclick="play()">이어하기 · '+left()+'장 남음</button>':''
+ $('nav').replaceChildren()
  $('title').textContent='관리자 설정'
  $('sub').textContent='판 크기와 경품 구성을 자유롭게 설정하세요.'
 
@@ -587,7 +594,9 @@ function setup(imported){
    +'<div class="sec-head"><h2>글꼴 설정</h2><button id="resetFonts">기본 글꼴 복원</button></div>'
    +'<div id="fontFields"></div><p class="muted">선택한 글꼴은 Google Fonts에서 불러옵니다. 연결할 수 없으면 기본 글꼴로 표시됩니다.</p>'
   +'</section></div>'
-  +'<footer><b id="count"></b><button class="primary" id="start">새 판 시작 →</button></footer>'
+  +'<footer><b id="count"></b><div class="gameActions'+(game?' withGame':'')+'">'
+  +(game?'<button id="resume">이어하기 <small>'+left()+'장 남음</small></button>':'')
+  +'<button class="primary" id="start">새 판 시작 →</button></div></footer>'
 
  const tabs=Array.from($('setupTabs').children)
  for(const tab of tabs){
@@ -611,7 +620,8 @@ function setup(imported){
  setupColors()
  setupFonts()
  if(game)showStock()
- if(game&&!imported)$('nav').querySelector('button').onclick=()=>{
+ if(game)$('resume').onclick=()=>{
+  if(imported)return play()
   if(!colorsValid())return
   game.ticketColor=draft.ticketColor
   game.backgroundColor=draft.backgroundColor
