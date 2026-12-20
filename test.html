@@ -234,6 +234,18 @@ svg text:not([font-style]){fill:var(--ticket-ink)}
  #prizes{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 8px 10px}
  .prize{padding:5px}.prizeArt{height:74px}.prize b,.prize small{font-size:12px}
 }
+#fontFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#fontFields label{display:grid;gap:8px;min-width:0;color:#b8c8e0;font-size:14px}
+#fontFields select{width:100%;min-width:0;padding:10px;border-radius:9px;background:#0f1b31;color:#eef4ff;border:1px solid #435673;font-family:inherit;font-size:16px}
+#fontFields output{display:grid;place-items:center;min-height:66px;padding:10px;background:#0b1427;color:#ffdda8;border-radius:10px;text-align:center;overflow-wrap:anywhere;font-size:21px;font-weight:bold}
+#boardName,#titleFontSample{font-family:var(--title-font,inherit)}
+#shelf,#shelf .prizeArt span,#shelfPreview,#shelfFontSample{font-family:var(--shelf-font,inherit)}
+#rank,#result,.used,#resultFontSample{font-family:var(--result-font,inherit)}
+@media(max-width:720px){
+ #fontFields{grid-template-columns:1fr}
+ #fontFields label{grid-template-columns:1fr 1fr;align-items:center}
+ #fontFields output{grid-column:1/-1;min-height:50px}
+}
 </style>
 <main><header><strong><span>K</span> 노동을멈출수없어 쿠지</strong><h1 id="boardName"></h1><div id="nav"></div></header>
 <div class="hero"><div><small id="phase">KUJI SETUP</small><h1 id="title"></h1><p id="sub"></p></div><div id="sample"></div></div><div id="body"></div></main>
@@ -431,12 +443,64 @@ function colorsValid(){
  if(invalid)invalid.reportValidity()
  return !invalid
 }
-function settingsOnly({title=DEFAULT_TITLE,w,h,items,ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor,shelfColor=defaults.shelfColor,showShelf=true}){
+const typefaces=[
+ ['','기본 글꼴',''],
+ ['Jua','주아체',''],
+ ['Gaegu','개구체',':wght@400;700'],
+ ['Black Han Sans','검은고딕',''],
+ ['Noto Sans KR','Noto Sans KR',':wght@400;700;900']
+]
+const fontAreas=[['title','쿠지 제목','오늘의 쿠지'],['shelf','경품 현황','A상 · 머그컵 1 / 2개'],['result','당첨 결과','축하합니다! A상 당첨']]
+function readFonts(fonts={}){
+ if(!fonts||typeof fonts!=='object'||Array.isArray(fonts))throw Error()
+ return Object.fromEntries(fontAreas.map(([area])=>{
+  const name=fonts[area]??''
+  if(!typefaces.some(([family])=>family===name))throw Error()
+  return [area,name]
+ }))
+}
+function applyFonts(fonts){
+ for(const [area,name] of Object.entries(readFonts(fonts))){
+  const key='--'+area+'-font'
+  if(!name){document.body.style.removeProperty(key);continue}
+  const index=typefaces.findIndex(([family])=>family===name)
+  if(!$('fontSheet'+index)){
+   const link=document.createElement('link')
+   link.id='fontSheet'+index
+   link.rel='stylesheet'
+   link.href='https://fonts.googleapis.com/css2?family='+name.replaceAll(' ','+')+typefaces[index][2]+'&display=swap'
+   document.head.append(link)
+  }
+  document.body.style.setProperty(key,'"'+name+'","Segoe UI","Malgun Gothic",sans-serif')
+ }
+}
+function setupFonts(){
+ draft.fonts=readFonts(draft.fonts)
+ applyFonts(draft.fonts)
+ for(const [area,label,sample] of fontAreas){
+  const row=document.createElement('label'),select=document.createElement('select'),preview=document.createElement('output')
+  select.id=area+'Font'
+  select.setAttribute('aria-label',label+' 글꼴')
+  for(const [name,text] of typefaces)select.add(new Option(text,name))
+  select.value=draft.fonts[area]
+  select.onchange=()=>{draft.fonts[area]=select.value;applyFonts(draft.fonts)}
+  preview.id=select.id+'Sample'
+  preview.textContent=area==='title'?(draft.title?.trim()||DEFAULT_TITLE):sample
+  row.append(label,select,preview)
+  $('fontFields').append(row)
+ }
+ $('resetFonts').onclick=()=>{
+  draft.fonts=readFonts()
+  for(const [area] of fontAreas)$(area+'Font').value=''
+  applyFonts(draft.fonts)
+ }
+}
+function settingsOnly({title=DEFAULT_TITLE,w,h,items,ticketColor=defaults.ticketColor,backgroundColor=defaults.backgroundColor,shelfColor=defaults.shelfColor,showShelf=true,fonts}){
  const validSize=x=>Number.isInteger(x)&&x>=1&&x<=30
  const validText=(x,max)=>typeof x==='string'&&x.length<=max
  if(!validSize(w)||!validSize(h)||!validText(title,50)||!Array.isArray(items)||!items.length)throw Error()
  if(typeof showShelf!=='boolean'||![ticketColor,backgroundColor,shelfColor].every(x=>typeof x==='string'&&hexColor.test(x)))throw Error()
- return {title,w,h,ticketColor,backgroundColor,shelfColor,showShelf,items:items.map(({n,rank='',name='',desc='',img=''})=>{
+ return {title,w,h,ticketColor,backgroundColor,shelfColor,showShelf,fonts:readFonts(fonts),items:items.map(({n,rank='',name='',desc='',img=''})=>{
   if(!Number.isInteger(n)||n<0||n>900||!validText(rank,20)||!validText(name,60)||!validText(desc,400))throw Error()
   if(typeof img!=='string'||(img&&!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(img)))throw Error()
   return {n,rank,name,desc,img}
@@ -500,15 +564,19 @@ function setup(imported){
    +'<div class="themeGrid"><div id="colorPreview" aria-label="쿠지 색상 미리보기"></div><div id="colorFields"></div></div>'
    +'<p class="muted">색상을 고르거나 6자리 HEX 코드를 입력하세요.</p>'
   +'</section><section>'
+   +'<div class="sec-head"><h2>글꼴 설정</h2><button id="resetFonts">기본 글꼴 복원</button></div>'
+   +'<div id="fontFields"></div><p class="muted">선택한 글꼴은 Google Fonts에서 불러옵니다. 연결할 수 없으면 기본 글꼴로 표시됩니다.</p>'
+  +'</section><section>'
    +'<div class="sec-head"><h2>경품 설정</h2><span class="muted">상 이름 · 상품명 · 수량 · 사진</span></div>'
    +'<div class="line" style="justify-content:flex-start"><button id="exportSettings">설정 내보내기</button><button id="importSettings">설정 불러오기</button><input hidden id="settingsFile" type="file" accept=".json,application/json"></div>'
-   +'<p class="muted">제목, 판 크기, 색상, 경품과 사진을 JSON 파일로 옮깁니다. 뽑기 기록은 제외됩니다. 불러온 설정은 새 판을 시작하면 저장됩니다.</p>'
+   +'<p class="muted">제목, 판 크기, 색상, 글꼴, 경품과 사진을 JSON 파일로 옮깁니다. 뽑기 기록은 제외됩니다. 불러온 설정은 새 판을 시작하면 저장됩니다.</p>'
    +'<div id="rows"></div>'
    +'<button type="button" id="addPrize">＋ 경품 추가</button>'
   +'</section>'
   +'<footer><b id="count"></b><button class="primary" id="start">새 판 시작 →</button></footer>'
 
  setupColors()
+ setupFonts()
  if(game)showStock()
  if(game&&!imported)$('nav').querySelector('button').onclick=()=>{
   if(!colorsValid())return
@@ -516,12 +584,13 @@ function setup(imported){
   game.backgroundColor=draft.backgroundColor
   game.shelfColor=draft.shelfColor
   game.showShelf=draft.showShelf
+  game.fonts={...draft.fonts}
   save()
   play()
  }
 
  $('nameField').value=draft.title??DEFAULT_TITLE
- $('nameField').oninput=e=>{draft.title=e.target.value;if(game&&!imported){game.title=draft.title;save()}}
+ $('nameField').oninput=e=>{draft.title=e.target.value;$('titleFontSample').textContent=draft.title.trim()||DEFAULT_TITLE;if(game&&!imported){game.title=draft.title;save()}}
  $('exportSettings').onclick=exportSettings
  $('importSettings').onclick=()=>$('settingsFile').click()
  $('settingsFile').onchange=importSettings
@@ -700,6 +769,7 @@ function setupEffects(){
  }
 }
 function play(){
+ applyFonts(game.fonts)
  applyColors(game)
  document.body.classList.add('playing')
  draft=null
