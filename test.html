@@ -243,7 +243,12 @@ async function saveState(data){
 function save(){saveState(game)}
 function rankName(i,items=game?.items||draft?.items||[]){return items[i]?.rank?.trim()||((letters[i]||(''+(i+1)))+'상')}
 function tone(i){return colors[i%colors.length]}
-function badge(i,items=draft?.items||game?.items||[]){return '<span class="badge" style="--c:'+tone(i)+'">'+rankName(i,items)+'</span>'}
+function safeText(value){
+ const el=document.createElement('span')
+ el.textContent=value
+ return el.innerHTML
+}
+function badge(i,items=game.items){return '<span class="badge" style="--c:'+tone(i)+'">'+safeText(rankName(i,items))+'</span>'}
 
 function printTicket(n){
  const serial=String(n).padStart(3,'0')
@@ -289,12 +294,55 @@ function showStock(){
  })
 }
 
-function setup(){
+// 판의 배치와 뽑기 기록은 설정 파일에 포함하지 않는다.
+function settingsOnly({title=DEFAULT_TITLE,w,h,items}){
+ const validSize=x=>Number.isInteger(x)&&x>=1&&x<=30
+ const validText=(x,max)=>typeof x==='string'&&x.length<=max
+ if(!validSize(w)||!validSize(h)||!validText(title,50)||!Array.isArray(items)||!items.length)throw Error()
+ return {title,w,h,items:items.map(({n,rank='',name='',desc='',img=''})=>{
+  if(!Number.isInteger(n)||n<0||n>900||!validText(rank,20)||!validText(name,60)||!validText(desc,400))throw Error()
+  if(typeof img!=='string'||(img&&!/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(img)))throw Error()
+  return {n,rank,name,desc,img}
+ })}
+}
+function exportSettings(){
+ if(pending)return alert('파일 처리 후 다시 시도해 주세요.')
+ try{
+  const data={format:'kuji-settings-v1',...settingsOnly(draft)}
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+  link.download=(data.title.trim()||'쿠지')+'-설정.json'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ }catch{alert('판 크기와 경품 수량을 확인해 주세요.')}
+}
+async function importSettings(event){
+ const input=event.target,file=input.files[0]
+ input.value=''
+ if(!file)return
+ if(pending)return alert('파일 처리 후 다시 시도해 주세요.')
+ pending++
+ try{
+  const data=JSON.parse(await file.text())
+  if(data.format!=='kuji-settings-v1')throw Error()
+  const next=settingsOnly(data)
+  for(const item of next.items){
+   if(!item.img)continue
+   const image=new Image()
+   image.src=item.img
+   await image.decode()
+  }
+  if(input.isConnected&&confirm((next.title||'쿠지')+' · 경품 '+next.items.length+'종\n현재 편집 중인 설정을 교체할까요? 진행 중인 판은 유지됩니다.'))setup(next)
+ }catch{alert('설정 파일을 읽을 수 없습니다. 쿠지에서 내보낸 JSON 파일과 이미지를 확인해 주세요.')}
+ finally{pending--}
+}
+
+function setup(imported){
  document.body.classList.remove('playing')
  $('sample').innerHTML=printTicket(1)
  $('phase').textContent='KUJI SETUP'
 
- draft=game?structuredClone(game):{w:5,h:4,items:[1,1,2,3,5,8].map((n,i)=>({n,rank:letters[i]+'상',name:'',desc:'',img:''}))}
+ draft=imported??(game?structuredClone(game):{w:5,h:4,items:[1,1,2,3,5,8].map((n,i)=>({n,rank:letters[i]+'상',name:'',desc:'',img:''}))})
  $('nav').innerHTML=game?'<button onclick="play()">이어하기 · '+left()+'장 남음</button>':''
  $('title').textContent='관리자 설정'
  $('sub').textContent='판 크기와 경품 구성을 자유롭게 설정하세요.'
@@ -311,6 +359,8 @@ function setup(){
   +'</div>'
   +'<section>'
    +'<div class="sec-head"><h2>경품 설정</h2><span class="muted">상 이름 · 상품명 · 수량 · 사진</span></div>'
+   +'<div class="line" style="justify-content:flex-start"><button id="exportSettings">설정 내보내기</button><button id="importSettings">설정 불러오기</button><input hidden id="settingsFile" type="file" accept=".json,application/json"></div>'
+   +'<p class="muted">제목, 판 크기, 경품과 사진을 JSON 파일로 옮깁니다. 뽑기 기록은 제외됩니다. 불러온 설정은 새 판을 시작하면 저장됩니다.</p>'
    +'<div id="rows"></div>'
    +'<button type="button" id="addPrize">＋ 경품 추가</button>'
   +'</section>'
@@ -319,7 +369,10 @@ function setup(){
  if(game)showStock()
 
  $('nameField').value=draft.title??DEFAULT_TITLE
- $('nameField').oninput=e=>{draft.title=e.target.value;if(game){game.title=draft.title;save()}}
+ $('nameField').oninput=e=>{draft.title=e.target.value;if(game&&!imported){game.title=draft.title;save()}}
+ $('exportSettings').onclick=exportSettings
+ $('importSettings').onclick=()=>$('settingsFile').click()
+ $('settingsFile').onchange=importSettings
 
  function renderRows(){
   $('rows').replaceChildren()
@@ -327,7 +380,7 @@ function setup(){
    const r=document.createElement('div');r.className='row'
    r.innerHTML=
     '<div class="row-top">'
-     +'<span class="badge" style="--c:'+tone(i)+'">'+rankName(i,draft.items)+'</span>'
+     +'<span class="badge" style="--c:'+tone(i)+'">'+safeText(rankName(i,draft.items))+'</span>'
      +'<input class="rankInput" maxlength="20" placeholder="상 이름 (예: A상)">'
      +'<input class="nameInput" maxlength="60" placeholder="상품명을 입력하세요">'
      +'<label class="qty-wrap"><input class="qtyInput" type="number" min="0" max="900" aria-label="경품 수량"><span>개</span></label>'
@@ -420,7 +473,7 @@ function play(){
   if(done){
    const name=game.items[i].name.trim()
    b.style.setProperty('--c',tones[i])
-   b.innerHTML='<b>'+rankName(i,game.items)+'</b>'+(name?'<span></span>':'')
+   b.innerHTML='<b>'+safeText(rankName(i,game.items))+'</b>'+(name?'<span></span>':'')
    if(name)b.lastChild.textContent=name
    b.setAttribute('aria-label',(j+1)+'번 '+rankName(i,game.items)+' '+name)
   }else b.innerHTML=printTicket(j+1)
