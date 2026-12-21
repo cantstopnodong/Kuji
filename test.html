@@ -136,7 +136,9 @@ dialog#modal::backdrop{background:rgba(3,10,25,.84);backdrop-filter:blur(3px)}
 @keyframes win{from{opacity:0;transform:translateY(12px) scale(.86)}}
 #fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #fx i{position:absolute;display:block;background:var(--c);border-radius:2px}
-#action{margin-top:6px}
+dialog#modal[open]{display:flex;flex-direction:column;max-height:96dvh}
+#ticket.opened{flex:none;max-width:80dvh}
+#action{flex:none;align-self:center;margin-top:6px}
 @media(prefers-reduced-motion:reduce){.win,#ticket.enter{animation:none}}
 
 .playing #title,.playing strong,#nav:empty{display:none}
@@ -937,7 +939,8 @@ function tear(){
   peel(from+(1-from)*f*f)
   ripFeedback(f===1)
   if(f<1)return requestAnimationFrame(step)
-  game.opened[current]=true;save();renderPrizes();reveal();busy=false;action.disabled=false
+  game.opened[current]=true;save();renderPrizes();
+  try{reveal()}finally{busy=false;action.disabled=false}
  }
  requestAnimationFrame(step)
 }
@@ -950,6 +953,8 @@ function celebrate(i){
  ticket.style.setProperty('--tint',tone+'50')
  ticket.classList.add('opened')
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ // 추가 등급에는 마지막 등급의 기본 효과를 사용한다.
+ i=Math.min(i,5)
  const duration=[1550,1250,1150,980,850,680][i]
  const count=[64,30,24,3,14,1][i]
  $('rank').animate([{transform:'scale('+[1.9,1.55,.5,.7,.85,1][i]+')',opacity:0},{transform:'scale(1)',opacity:1}],{duration:duration*.32,easing:'ease-out'})
@@ -992,7 +997,8 @@ function reveal(){
  label.style.fontSize=''
  while(label.offsetHeight>ticket.clientHeight*.64&&parseFloat(getComputedStyle(label).fontSize)>10)
   label.style.fontSize=(parseFloat(getComputedStyle(label).fontSize)-2)+'px'
- celebrate(i);action.hidden=false;action.textContent='확인';action.onclick=()=>modal.close()
+ action.hidden=false;action.textContent='확인';action.onclick=()=>modal.close()
+ celebrate(i)
 }
 modal.onclose=()=>{
  cancelAnimationFrame(returnFrame);drag=null;ticket.classList.remove('opened')
